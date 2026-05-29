@@ -6,19 +6,21 @@ icon: 'code'
 
 ## Overview
 
-In this tutorial, we'll create a development circuit based on the ESP32-D0WD microcontroller. This circuit includes all essential components needed for proper operation, including decoupling capacitors, crystal oscillator, flash memory, and antenna components.
+In this tutorial, we'll create a schematic-only ESP32 module circuit inspired by the Hardware Academy custom ESP32 PCB walkthrough. This circuit includes the core support blocks needed for a realistic module schematic: power-domain decoupling, the 40 MHz crystal, SPI flash, optional PSRAM, and an RF antenna/matching section. It intentionally stops at the schematic so you can use it as a readable starting point before doing PCB layout.
 
 ## Components Overview
 
 The main components in this circuit are:
 - ESP32-D0WD microcontroller (U2)
-- ATS400B 40MHz Crystal oscillator (U1)
-- W25Q32JVSSIQ Flash memory (U3)
-- LY68L6400SLIT PSRAM memory (U4)
-- ANT-2.4-CW-RCL 2.4GHz Antenna (ANT1)
-- Various capacitors and resistors for proper operation
+- ATS400B 40 MHz crystal oscillator (U1)
+- W25Q32JVSSIQ-style 3.3 V SPI flash memory (U3)
+- LY68L6400SLIT-style optional PSRAM memory (U4)
+- 2.4 GHz antenna / matching section (ANT1, L4, L5, C14, C15, C21)
+- Pull-up / strap resistors and decoupling capacitors for each ESP32 power domain
 
 ## Creating the Circuit
+
+The full snippet below is schematic-only. The memory and antenna manufacturer part numbers are deliberately generic placeholders so you can swap in parts that are available from your assembler (for example JLCPCB/LCSC) before layout.
 
 First, let's create our ESP32 module component:
 
@@ -27,11 +29,11 @@ import { useESP32_D0WD } from "@tsci/AnasSarkiz.ESP32_D0WD"
 import { useResistor, useCapacitor } from "@tscircuit/core"
 
 export const ESP32Module = (props: { name: string }) => {
-  const ESP32 = useESP32("U2")
+  const ESP32 = useESP32_D0WD("U2")
 
   // Capacitors
-  const C1 = useCapacitor("C1", { capacitance: "0F" }) //TDB
-  const C2 = useCapacitor("C2", { capacitance: "0F" }) //TDB
+  const C1 = useCapacitor("C1", { capacitance: "22pF" }) // Crystal load capacitor
+  const C2 = useCapacitor("C2", { capacitance: "22pF" }) // Crystal load capacitor
   const C3 = useCapacitor("C3", { capacitance: "100pF" })
   const C4 = useCapacitor("C4", { capacitance: "0.1uF" })
   const C5 = useCapacitor("C5", { capacitance: "10nF" }) // 10nF/6.3V (10%)
@@ -40,16 +42,16 @@ export const ESP32Module = (props: { name: string }) => {
   const C10 = useCapacitor("C10", { capacitance: "0.1uF" })
   const C11 = useCapacitor("C11", { capacitance: "1uF" })
   const C13 = useCapacitor("C13", { capacitance: "10uF" })
-  const C14 = useCapacitor("C14", { capacitance: "0" }) // TBD
-  const C15 = useCapacitor("C15", { capacitance: "0" }) // TBD
+  const C14 = useCapacitor("C14", { capacitance: "0pF" }) // RF matching placeholder, DNI until tuned
+  const C15 = useCapacitor("C15", { capacitance: "0pF" }) // RF matching placeholder, DNI until tuned
   const C19 = useCapacitor("C19", { capacitance: "0.1uF" })
   const C20 = useCapacitor("C20", { capacitance: "1uF" })
-  const C21 = useCapacitor("C21", { capacitance: "0" }) // NC
+  const C21 = useCapacitor("C21", { capacitance: "0pF" }) // RF matching placeholder, DNI until tuned
   const C24 = useCapacitor("C24", { capacitance: "1uF" })
 
   // Resistors
   const R1 = useResistor("R1", { resistance: "20k" })
-  const R2 = useResistor("R2", { resistance: "0Ω" }) //TDB
+  const R2 = useResistor("R2", { resistance: "0Ω" }) // Crystal series placeholder
   const R3 = useResistor("R3", { resistance: "499Ω" })
   const R4 = useResistor("R4", { resistance: "2k" })
   const R9 = useResistor("R9", { resistance: "10k" })
@@ -87,7 +89,7 @@ export const ESP32Module = (props: { name: string }) => {
 
       {/* Inductors */}
       <inductor name="L4" inductance="2.0nH" schX={-9} schY={3.5} />
-      <inductor name="L5" inductance="TBD" schX={-9} schY={1.58} />
+      <inductor name="L5" inductance="0nH" schX={-9} schY={1.58} />
 
       {/* Antenna */}
       <chip
@@ -420,7 +422,7 @@ The ESP32 provides numerous GPIO pins that can be used for various purposes:
 
 ## Testing Your Circuit
 
-Click "Run" to see your circuit. You can switch between different views:
+Click "Run" to see your circuit. This example is intended to validate the schematic connectivity and supporting component groups before any board-routing work:
 
 <figure>
 <img src="/img/ESP32-D0WDQ6/schematic.png" alt="Schematic view" /> 
@@ -430,13 +432,13 @@ Click "Run" to see your circuit. You can switch between different views:
 
 ## Important Considerations
 
-1. **Power Supply**: The ESP32 requires a stable 3.3V power supply. Make sure all power domains are properly decoupled.
+1. **Power Supply**: The ESP32 requires a stable 3.3 V supply. Keep the bulk and 0.1 uF decoupling capacitors close to the relevant power pins when you move from schematic to PCB layout.
 
-2. **Crystal Circuit**: The crystal oscillator circuit is critical for proper operation. Pay attention to the capacitor values and trace lengths.
+2. **Crystal Circuit**: The 40 MHz crystal oscillator circuit is critical for proper operation. Tune the two load capacitors to the selected crystal and keep traces short.
 
-3. **RF Layout**: The antenna section requires careful layout consideration. Keep traces short and maintain proper impedance matching.
+3. **RF Layout**: The antenna section requires careful layout consideration. Treat L4/L5/C14/C15/C21 as a matching network that must be tuned for the selected antenna and PCB stackup.
 
-4. **Memory Interface**: The SPI flash and PSRAM connections should be kept short to ensure reliable high-speed operation.
+4. **Memory Interface**: The SPI flash and PSRAM connections should be kept short to ensure reliable high-speed operation. Before fabrication, replace the placeholder memory part numbers with parts that are actually stocked by your assembler.
 
 ## Next Steps
 
