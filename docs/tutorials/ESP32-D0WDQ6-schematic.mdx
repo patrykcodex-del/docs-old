@@ -20,18 +20,18 @@ The main components in this circuit are:
 
 ## Creating the Circuit
 
-First, let's create our ESP32 module component:
+Open [snippets.tscircuit.com](https://snippets.tscircuit.com) and create a new snippet. Import the ESP32-D0WD component package, then use it as the centerpiece of the schematic-only module:
 
 ```tsx
 import { useESP32_D0WD } from "@tsci/AnasSarkiz.ESP32_D0WD"
 import { useResistor, useCapacitor } from "@tscircuit/core"
 
-export const ESP32Module = (props: { name: string }) => {
-  const ESP32 = useESP32("U2")
+export const ESP32Module = () => {
+  const ESP32 = useESP32_D0WD("U2")
 
   // Capacitors
-  const C1 = useCapacitor("C1", { capacitance: "0F" }) //TDB
-  const C2 = useCapacitor("C2", { capacitance: "0F" }) //TDB
+  const C1 = useCapacitor("C1", { capacitance: "22pF" }) // Crystal load capacitor
+  const C2 = useCapacitor("C2", { capacitance: "22pF" }) // Crystal load capacitor
   const C3 = useCapacitor("C3", { capacitance: "100pF" })
   const C4 = useCapacitor("C4", { capacitance: "0.1uF" })
   const C5 = useCapacitor("C5", { capacitance: "10nF" }) // 10nF/6.3V (10%)
@@ -282,6 +282,12 @@ export const ESP32Module = (props: { name: string }) => {
     </group>
   )
 }
+
+export default () => (
+  <board width="60mm" height="45mm">
+    <ESP32Module />
+  </board>
+)
 ```
 
 ## Adding Decoupling Capacitors
@@ -290,7 +296,8 @@ The ESP32 requires several decoupling capacitors for stable operation:
 
 ```tsx
 // Capacitors
-const C1 = useCapacitor("C1", { capacitance: "0F" }) // Crystal capacitor
+const C1 = useCapacitor("C1", { capacitance: "22pF" }) // Crystal load capacitor
+const C2 = useCapacitor("C2", { capacitance: "22pF" }) // Crystal load capacitor
 const C4 = useCapacitor("C4", { capacitance: "0.1uF" }) // VDD3P3_CPU decoupling
 const C19 = useCapacitor("C19", { capacitance: "0.1uF" }) // VDD3P3_RTC decoupling
 const C20 = useCapacitor("C20", { capacitance: "1uF" }) // General decoupling
