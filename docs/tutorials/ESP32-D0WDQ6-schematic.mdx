@@ -26,8 +26,8 @@ First, let's create our ESP32 module component:
 import { useESP32_D0WD } from "@tsci/AnasSarkiz.ESP32_D0WD"
 import { useResistor, useCapacitor } from "@tscircuit/core"
 
-export const ESP32Module = (props: { name: string }) => {
-  const ESP32 = useESP32("U2")
+export const ESP32Module = ({ name = "U2" }: { name?: string }) => {
+  const ESP32 = useESP32_D0WD(name)
 
   // Capacitors
   const C1 = useCapacitor("C1", { capacitance: "0F" }) //TDB
