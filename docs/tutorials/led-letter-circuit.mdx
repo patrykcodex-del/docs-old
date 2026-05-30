@@ -1,0 +1,186 @@
+---
+title: 'LED Letter Circuit'
+description: 'Create a reusable tscircuit snippet that draws a capital letter with SMD LEDs'
+icon: 'code'
+---
+
+# LED Letter Circuit
+
+This tutorial shows how to build a reusable `LedLetter` snippet. The component
+places small SMD LEDs on a simple 5x7 grid so the PCB view forms a capital
+letter, and it adds a current-limiting resistor for every lit LED.
+
+The example below supports capital `A-Z`. It includes hard-coded glyphs because
+that keeps the snippet predictable and easy to edit inside a tscircuit example.
+You can swap the default `letter="A"` to any capital letter.
+
+## Full snippet
+
+```tsx title="LedLetter.tsx"
+import { useLed, useResistor } from "@tscircuit/core"
+
+type LedLetterProps = {
+  letter: string
+  power: string
+  gnd: string
+  ledFootprint?: "0402" | "0603"
+  resistorValue?: string
+}
+
+type LedPixelProps = {
+  index: number
+  x: number
+  y: number
+  schY: number
+  power: string
+  gnd: string
+  ledFootprint: "0402" | "0603"
+  resistorValue: string
+}
+
+const LedPixel = ({
+  index,
+  x,
+  y,
+  schY,
+  power,
+  gnd,
+  ledFootprint,
+  resistorValue,
+}: LedPixelProps) => {
+  const Led = useLed(`LED${index + 1}`, { footprint: ledFootprint })
+  const Resistor = useResistor(`R${index + 1}`, {
+    resistance: resistorValue,
+    footprint: "0603",
+  })
+
+  return (
+    <group>
+      <Resistor
+        pcbX={x - 1.1}
+        pcbY={y}
+        schX={-4}
+        schY={schY}
+        pin1={power}
+      />
+      <Led
+        pcbX={x + 1.1}
+        pcbY={y}
+        schX={1}
+        schY={schY}
+        pos={`.R${index + 1} > .pin2`}
+        neg={gnd}
+      />
+    </group>
+  )
+}
+
+const GLYPHS: Record<string, string[]> = {
+  A: ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
+  B: ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
+  C: ["01111", "10000", "10000", "10000", "10000", "10000", "01111"],
+  D: ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
+  E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
+  F: ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
+  G: ["01111", "10000", "10000", "10111", "10001", "10001", "01110"],
+  H: ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
+  I: ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
+  J: ["00111", "00010", "00010", "00010", "00010", "10010", "01100"],
+  K: ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
+  L: ["10000", "10000", "10000", "10000", "10000", "10000", "11111"],
+  M: ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
+  N: ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
+  O: ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
+  P: ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
+  Q: ["01110", "10001", "10001", "10001", "10101", "10010", "01101"],
+  R: ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
+  S: ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
+  T: ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
+  U: ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
+  V: ["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
+  W: ["10001", "10001", "10001", "10101", "10101", "10101", "01010"],
+  X: ["10001", "10001", "01010", "00100", "01010", "10001", "10001"],
+  Y: ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
+  Z: ["11111", "00001", "00010", "00100", "01000", "10000", "11111"],
+}
+
+export const LedLetter = ({
+  letter,
+  power,
+  gnd,
+  ledFootprint = "0603",
+  resistorValue = "1k",
+}: LedLetterProps) => {
+  const glyph = GLYPHS[letter.toUpperCase()] ?? GLYPHS.A
+  const ledPitch = 2.2
+  const litPixels = glyph.flatMap((row, rowIndex) =>
+    [...row].flatMap((cell, colIndex) =>
+      cell === "1" ? [{ row: rowIndex, col: colIndex }] : [],
+    ),
+  )
+
+  return (
+    <board width="18mm" height="24mm">
+      {litPixels.map(({ row, col }, index) => {
+        const x = (col - 2) * ledPitch
+        const y = (3 - row) * ledPitch
+        const schY = (litPixels.length / 2 - index) * 1.2
+
+        return (
+          <LedPixel
+            key={`${row}-${col}`}
+            index={index}
+            x={x}
+            y={y}
+            schY={schY}
+            power={power}
+            gnd={gnd}
+            ledFootprint={ledFootprint}
+            resistorValue={resistorValue}
+          />
+        )
+      })}
+    </board>
+  )
+}
+
+export default () => <LedLetter letter="A" power="net.power" gnd="net.gnd" />
+```
+
+## How the layout works
+
+The `GLYPHS` table is a 5-column by 7-row bitmap font. A `1` means “place an
+LED here” and a `0` leaves the position empty. For every lit pixel, the snippet:
+
+1. creates one 0402 or 0603 LED,
+2. creates one 0603 current-limiting resistor,
+3. places both parts near the bitmap coordinate with `pcbX`/`pcbY`, and
+4. assigns schematic positions with `schX`/`schY` so each LED-resistor pair is
+   easy to inspect.
+
+## Usage
+
+```tsx title="MyCircuit.tsx"
+import { LedLetter } from "./LedLetter"
+
+export default () => (
+  <LedLetter letter="T" power="net.power" gnd="net.gnd" />
+)
+```
+
+Use a shared power net for `power` and a shared ground net for `gnd`. For a
+battery or USB-powered board, connect those nets to the rest of your power
+circuit as you would with any other LED/resistor chain.
+
+## Try another letter
+
+Change only the `letter` prop to render another capital letter:
+
+```tsx
+<LedLetter letter="Z" power="net.power" gnd="net.gnd" ledFootprint="0402" />
+```
+
+The `ledFootprint` prop lets you choose between `0402` and `0603` LEDs. The
+`resistorValue` prop defaults to `1k`, which is a conservative starting value
+for indicator LEDs. Review the actual LED forward voltage, supply voltage, and
+brightness target before fabrication.
