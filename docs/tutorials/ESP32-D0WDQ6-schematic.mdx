@@ -8,6 +8,12 @@ icon: 'code'
 
 In this tutorial, we'll create a development circuit based on the ESP32-D0WD microcontroller. This circuit includes all essential components needed for proper operation, including decoupling capacitors, crystal oscillator, flash memory, and antenna components.
 
+This is a schematic-first reference, similar in scope to the Hardware Academy ESP32 custom PCB walkthrough linked from the bounty issue. The goal is to show how to model the important ESP32 module blocks in tscircuit before moving on to PCB layout and manufacturing checks.
+
+:::note
+  Treat the values and part numbers below as a starting point for a dev-module schematic, not as a certified RF reference design. Before manufacturing, compare the final circuit against the latest Espressif hardware design guide, your antenna vendor's layout notes, and the exact JLCPCB/LCSC inventory you plan to assemble.
+:::
+
 ## Components Overview
 
 The main components in this circuit are:
@@ -18,6 +24,16 @@ The main components in this circuit are:
 - ANT-2.4-CW-RCL 2.4GHz Antenna (ANT1)
 - Various capacitors and resistors for proper operation
 
+When adapting this for an assembled PCB, pick parts that are actually available from your assembler. For example:
+
+| Block | Reference design part | JLCPCB-friendly check |
+| --- | --- | --- |
+| MCU | ESP32-D0WD | Confirm package/pinout and flash/PSRAM requirements for the exact ESP32 variant you stock. |
+| 40 MHz crystal | ATS400B or equivalent | Match load capacitance and ESR before changing C1/C2. |
+| SPI flash | W25Q32JVSSIQ or equivalent 3.3 V flash | Keep voltage, package, and SPI pinout compatible with the ESP32 boot strapping pins. |
+| PSRAM | LY68L6400SLIT or compatible | Only include this block when the selected ESP32 firmware/design needs external PSRAM. |
+| Antenna | 2.4 GHz chip antenna | Verify the matching network against the antenna datasheet and board stackup. |
+
 ## Creating the Circuit
 
 First, let's create our ESP32 module component:
@@ -27,11 +43,11 @@ import { useESP32_D0WD } from "@tsci/AnasSarkiz.ESP32_D0WD"
 import { useResistor, useCapacitor } from "@tscircuit/core"
 
 export const ESP32Module = (props: { name: string }) => {
-  const ESP32 = useESP32("U2")
+  const ESP32 = useESP32_D0WD("U2")
 
   // Capacitors
-  const C1 = useCapacitor("C1", { capacitance: "0F" }) //TDB
-  const C2 = useCapacitor("C2", { capacitance: "0F" }) //TDB
+  const C1 = useCapacitor("C1", { capacitance: "TBD" }) // Set from crystal load capacitance
+  const C2 = useCapacitor("C2", { capacitance: "TBD" }) // Set from crystal load capacitance
   const C3 = useCapacitor("C3", { capacitance: "100pF" })
   const C4 = useCapacitor("C4", { capacitance: "0.1uF" })
   const C5 = useCapacitor("C5", { capacitance: "10nF" }) // 10nF/6.3V (10%)
@@ -40,8 +56,8 @@ export const ESP32Module = (props: { name: string }) => {
   const C10 = useCapacitor("C10", { capacitance: "0.1uF" })
   const C11 = useCapacitor("C11", { capacitance: "1uF" })
   const C13 = useCapacitor("C13", { capacitance: "10uF" })
-  const C14 = useCapacitor("C14", { capacitance: "0" }) // TBD
-  const C15 = useCapacitor("C15", { capacitance: "0" }) // TBD
+  const C14 = useCapacitor("C14", { capacitance: "TBD" }) // RF matching placeholder
+  const C15 = useCapacitor("C15", { capacitance: "TBD" }) // RF matching placeholder
   const C19 = useCapacitor("C19", { capacitance: "0.1uF" })
   const C20 = useCapacitor("C20", { capacitance: "1uF" })
   const C21 = useCapacitor("C21", { capacitance: "0" }) // NC
@@ -49,7 +65,7 @@ export const ESP32Module = (props: { name: string }) => {
 
   // Resistors
   const R1 = useResistor("R1", { resistance: "20k" })
-  const R2 = useResistor("R2", { resistance: "0Ω" }) //TDB
+  const R2 = useResistor("R2", { resistance: "0Ω" }) // Optional series link / jumper
   const R3 = useResistor("R3", { resistance: "499Ω" })
   const R4 = useResistor("R4", { resistance: "2k" })
   const R9 = useResistor("R9", { resistance: "10k" })
@@ -246,7 +262,7 @@ export const ESP32Module = (props: { name: string }) => {
       <trace from={ESP32.SD_CLK} to="net.SCK/CLK" />
       <trace from={ESP32.SD_DATA_0} to="net.SDO/SD0" />
       <trace from={ESP32.SD_DATA_1} to="net.SDI/SD1" />
-      <trace from={ESP32.GPIO5} to="net.GPIO51" />
+      <trace from={ESP32.GPIO5} to="net.GPIO5" />
       <trace from={ESP32.GPIO18} to="net.GPIO18" />
       <trace from={ESP32.GPIO23} to="net.GPIO23" />
       <trace from={ESP32.GPIO19} to="net.GPIO19" />
@@ -290,7 +306,7 @@ The ESP32 requires several decoupling capacitors for stable operation:
 
 ```tsx
 // Capacitors
-const C1 = useCapacitor("C1", { capacitance: "0F" }) // Crystal capacitor
+const C1 = useCapacitor("C1", { capacitance: "TBD" }) // Crystal load capacitor
 const C4 = useCapacitor("C4", { capacitance: "0.1uF" }) // VDD3P3_CPU decoupling
 const C19 = useCapacitor("C19", { capacitance: "0.1uF" }) // VDD3P3_RTC decoupling
 const C20 = useCapacitor("C20", { capacitance: "1uF" }) // General decoupling
@@ -330,6 +346,8 @@ The crystal oscillator circuit is essential for providing the clock signal:
 ## RF Components
 
 The RF section includes the antenna and matching components:
+
+Keep this section schematic-only until you have selected the exact antenna and stackup. The placeholders below make the matching network visible in the schematic, but a production board should use the antenna vendor's recommended values after measurement or reference-layout review.
 
 ```tsx
 <inductor
@@ -406,6 +424,8 @@ Each domain needs proper decoupling:
 <trace from=".C9 .pos" to="net.VDD33" />
 ```
 
+Add the decoupling capacitors close to the ESP32 power pins in PCB layout. In the schematic, grouping the caps near the relevant power domain keeps the design reviewable even before placement is finalized.
+
 ## GPIO Configuration
 
 The ESP32 provides numerous GPIO pins that can be used for various purposes:
@@ -420,7 +440,7 @@ The ESP32 provides numerous GPIO pins that can be used for various purposes:
 
 ## Testing Your Circuit
 
-Click "Run" to see your circuit. You can switch between different views:
+Click "Run" on the linked snippet to see your circuit. You can switch between different views:
 
 <figure>
 <img src="/img/ESP32-D0WDQ6/schematic.png" alt="Schematic view" /> 
@@ -445,6 +465,7 @@ Try modifying the design:
 - Include power management IC
 - Add status LEDs
 - Include programming/debug headers
+- Replace placeholders with currently stocked JLCPCB/LCSC parts and update the component comments with the selected manufacturer part numbers
 
 Remember to save your snippet if you want to share it or use it in other projects!
 
